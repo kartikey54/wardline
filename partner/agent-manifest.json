@@ -60,6 +60,6 @@
     "version": 1,
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
-    "agentTools": ["get_feed_spec", "lookup_test"]
+    "agentTools": ["get_feed_spec", "lookup_test", "check_results"]
   }
 }

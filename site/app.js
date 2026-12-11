@@ -68,9 +68,13 @@ export class WardlinePage {
    * Load a synthetic sample into the workspace.
    *
    * :param id: Sample id.
+   * :param options: {fromAssistant: true} refuses to replace a message the visitor pasted.
    * :return: The new state, or {ok: false, reason, field}.
    */
-  loadSample(id) {
+  loadSample(id, { fromAssistant = false } = {}) {
+    if (fromAssistant && this.desk.source === "pasted") {
+      return { ok: false, reason: "The workspace holds a message the visitor pasted, and loading a sample would erase it. Ask the visitor to clear it or load the sample from the page.", field: "id" };
+    }
     const r = this.desk.loadSample(id);
     if (!r.ok) {
       return r;
@@ -248,7 +252,7 @@ export class WardlinePage {
       line = `${kind}, ${this.desk.text.length.toLocaleString("en-US")} characters.`;
     }
     $("workspace-status").textContent = line;
-    const n = this.desk.vault.size;
+    const n = this.desk.currentTokens().size;
     $("shield-count").textContent = n ? `${n} identifier${n === 1 ? "" : "s"} held back on this page.` : "No identifiers yet.";
   }
 

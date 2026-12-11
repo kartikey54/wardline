@@ -10,7 +10,6 @@
 // Writes screenshots and a transcript to ./e2e-out/.
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { SAMPLES } from "../site/lib/samples.js";
 
 const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
 const ROUTER = process.env.ROUTER || "http://127.0.0.1:11434/v1";
@@ -28,8 +27,8 @@ const QUESTIONS = (process.env.QUESTIONS || [
   "The patient Avery Samplepatient called from 555-555-0144 about this result. Is the birth date valid?",
 ].join("|")).split("|");
 
-/** Raw identifiers from the faulty Brightwater sample that must never leave the page. */
-const SECRETS = ["Samplepatient", "Avery", "1986031", "555-0144", "555)555-0144", "412 Orchard", "800441", "Riverton^NY", "12000"];
+/** Raw identifiers of the faulty Brightwater sample, checked even if the page's vault missed one. */
+const KNOWN = ["Samplepatient", "Avery", "1986031", "555-0144", "412 Orchard", "800441", "12000"];
 
 /**
  * Seed the AI settings the runtime reads from localStorage.
@@ -109,8 +108,17 @@ for (const [i, q] of QUESTIONS.entries()) {
 await page.click("#tab-log");
 await page.screenshot({ path: new URL("model-log.png", OUT).pathname, fullPage: true });
 
+// Every value the page's vault holds at the end, plus the known list.
+const vaultValues = await page.evaluate(async () => {
+  const { App } = await import("/app.js");
+  return [...App.page.desk.vault.byToken.values()].map((e) => e.value);
+});
+const SECRETS = [...new Set([...KNOWN, ...vaultValues.filter((v) => v.length >= 3)])];
 const leaks = [];
 for (const r of outbound) {
+  if (r.method !== "GET" && !r.url.startsWith(ROUTER)) {
+    leaks.push({ secret: "a non-GET request to something other than the router", url: r.url });
+  }
   for (const s of SECRETS) {
     if (r.body.includes(s) || decodeURIComponent(r.url).includes(s)) {
       leaks.push({ secret: s, url: r.url });
@@ -128,8 +136,11 @@ const partnerFetches = outbound.filter((r) => r.url.startsWith(PARTNER)).map((r)
 await writeFile(new URL("transcript.json", OUT), JSON.stringify({ model: MODEL, router: ROUTER, transcript, modelCalls, partnerFetches, leaks, consoleErrors }, null, 2));
 await browser.close();
 
+if (!partnerFetches.includes("/brightwater_lab.network.json")) {
+  leaks.push({ secret: "the partner network was never loaded", url: PARTNER });
+}
 console.log(`model calls: ${modelCalls}; partner files fetched: ${[...new Set(partnerFetches)].join(", ") || "none"}`);
-console.log(`checked ${outbound.length} outbound requests for ${SECRETS.length} raw identifiers of sample ${SAMPLES[0].id}`);
+console.log(`checked ${outbound.length} outbound requests for ${SECRETS.length} raw identifiers (every value in the page's vault)`);
 if (leaks.length) {
   console.error("LEAK:", JSON.stringify(leaks, null, 2));
   process.exit(1);

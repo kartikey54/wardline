@@ -206,3 +206,34 @@ test("reference look-ups answer fields, tables, events, segments and data types"
   assert.equal(lookupReference("ZZZ-1").ok, false);
   assert.equal(lookupReference("hello").ok, false);
 });
+
+test("shapes hide letters and digits of any script", () => {
+  assert.equal(shapeOf("王小明"), "AAA");
+  assert.equal(shapeOf("Müller-٣"), "AAAAAA-9");
+});
+
+test("a two-letter surname from the field policy is hidden everywhere it recurs", () => {
+  const d = new Desk(FIXED);
+  d.setMessage("MSH|^~\\&|A|B|C|D|20261209||ORU^R01^ORU_R01|X1|P|2.5.1\rPID|1||800441^^^R^MR||Li^Wei^J||19860311|F\rNTE|1|L|Li said the sample was late.");
+  const text = JSON.stringify([d.inspect(), d.state()]);
+  assert.ok(!/\bLi\b/.test(text), "Li leaked");
+  assert.ok(!text.includes("Wei"));
+});
+
+test("tokens keep their meaning when the workspace changes", () => {
+  const d = new Desk(FIXED);
+  d.loadSample("adt-a01");
+  const t = d.vault.tokenFor("Samplepatient", "name");
+  d.loadSample("vxu-v04");
+  assert.equal(d.vault.valueOf(t), "Samplepatient");
+  assert.notEqual(d.vault.tokenFor("Testcase", "name"), t);
+  assert.ok(!JSON.stringify(d.inspect().identifiers).includes(t), "old tokens are not listed for the new message");
+});
+
+test("state lists the desk's own faults with table 0357 codes", () => {
+  const d = new Desk(FIXED);
+  d.loadSample("adt-broken");
+  const f = d.state().message.faultsFoundByTheDesk;
+  assert.ok(f.some((x) => x.field === "PID-8" && x.errorCode === "103"));
+  assert.ok(f.some((x) => x.field === "PV1-2" && x.errorCode === "101"));
+});

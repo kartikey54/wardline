@@ -134,7 +134,7 @@ export class AssistantMount {
     const hits = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       TOKEN.lastIndex = 0;
-      if (TOKEN.test(node.nodeValue) && node.parentElement.closest(".ns-msg.bot") && !node.parentElement.closest("mark[data-token]")) {
+      if (TOKEN.test(node.nodeValue) && node.parentElement.closest(".ns-msg.bot, .ns-presentation") && !node.parentElement.closest("mark[data-token]")) {
         hits.push(node);
       }
     }

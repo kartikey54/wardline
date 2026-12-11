@@ -33,7 +33,8 @@ const LABELS = Object.freeze({
 /** Matches any token this module writes. */
 export const TOKEN_RE = /\[(?:NAME|ADDRESS|PLACE|ZIP|DATE|AGE|PHONE|FAX|EMAIL|SSN|MRN|PLAN-ID|ACCOUNT|LICENSE|PLATE|VEHICLE|DEVICE|URL|IP|IMAGE|ID|VISIT|BIOMETRIC|PHI)-\d+\]/g;
 
-/** Values shorter than this are not searched for in free text: "F" or "1" would match everywhere. */
+/** Values shorter than this are not searched for in other text: "F" or "1" would match everywhere.
+ * Two-character values from the HL7 field policy (a surname such as "Li") are searched too. */
 const MIN_SCRUB_LENGTH = 3;
 
 /** Components of each HL7 data type that carry the identifier (same choice as the screener). */
@@ -49,7 +50,7 @@ const PHI_COMPONENTS = Object.freeze({
  * :return: The shape string, cut to 40 characters.
  */
 export function shapeOf(value) {
-  const s = String(value).replace(/[0-9]/g, "9").replace(/[A-Za-z]/g, "A");
+  const s = String(value).replace(/\p{N}/gu, "9").replace(/\p{L}/gu, "A");
   return s.length > 40 ? `${s.slice(0, 40)}...` : s;
 }
 
@@ -140,7 +141,8 @@ export class Vault {
     const label = LABELS[type] || "PHI";
     this.counts[label] = (this.counts[label] || 0) + 1;
     const token = `[${label}-${this.counts[label]}]`;
-    const entry = { token, value: raw.trim(), type, label, shape: shapeOf(raw.trim()), ...meta };
+    const { policy, ...rest } = meta;
+    const entry = { token, value: raw.trim(), type, label, shape: shapeOf(raw.trim()), policy: Boolean(policy), ...rest };
     if (label === "DATE") {
       entry.dateCheck = describeDate(raw.trim());
     }
@@ -165,10 +167,11 @@ export class Vault {
   /**
    * The tokens with what the model may know about each: label, field and shape. Never the value.
    *
+   * :param only: Optional set of tokens to describe; default every token.
    * :return: A list of plain objects.
    */
-  describe() {
-    return [...this.byToken.values()].map((e) => {
+  describe(only = null) {
+    return [...this.byToken.values()].filter((e) => !only || only.has(e.token)).map((e) => {
       const out = { token: e.token, kind: e.label.toLowerCase(), shape: e.shape };
       if (e.field) {
         out.firstSeenIn = e.field;
@@ -189,7 +192,10 @@ export class Vault {
     if (this.pattern !== null) {
       return this.pattern || null;
     }
-    const keys = [...this.byKey.keys()].filter((k) => k.length >= MIN_SCRUB_LENGTH).sort((a, b) => b.length - a.length);
+    const keys = [...this.byKey.entries()]
+      .filter(([k, e]) => k.length >= MIN_SCRUB_LENGTH || (k.length === 2 && e.policy && /^\p{L}{2}$/u.test(k)))
+      .map(([k]) => k)
+      .sort((a, b) => b.length - a.length);
     this.pattern = keys.length ? new RegExp(`(?<![A-Za-z0-9_])(?:${keys.map(escapeRe).join("|")})(?![A-Za-z0-9_])`, "gi") : false;
     return this.pattern || null;
   }
@@ -397,7 +403,7 @@ export function shieldPayload(text, vault) {
   const where = [];
   const marks = [];
   const shielded = replaceSpans(raw, spans, (f, value) => {
-    const token = vault.tokenFor(value, f.type, { field: f.field || f.path || "free text" });
+    const token = vault.tokenFor(value, f.type, { field: f.field || f.path || "free text", policy: f.confidence === 1 });
     const kindLabel = (LABELS[f.type] || "PHI").toLowerCase();
     where.push({ at: f.field || f.path || "free text", kind: kindLabel, token });
     marks.push({ start: f.start, end: f.end, token, kind: kindLabel });

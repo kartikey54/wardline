@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { AgentNetwork, validateNetwork } from "../runtime/kernel.js";
 import { StubDocument } from "./stub_document.mjs";
-import { feedSpec, lookupTest } from "../spec.js";
+import { feedSpec, lookupTest, checkResults } from "../spec.js";
 
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), "http://localhost:8081/");
 const { App } = await import("../page.js");
@@ -40,14 +40,27 @@ test("the page renders the catalog and the finder uses the same look-up", () => 
   assert.match(document.getElementById("finder-result").textContent, /2823-3/);
 });
 
-test("the bridge shares both spec reads with every site, and nothing else", async () => {
+test("the bridge shares its three spec reads with every site, and nothing else", async () => {
   const { registerActions } = await import("../bridge/bridge-actions.js");
   const shared = [];
   registerActions({ register: (d) => shared.push(d) });
-  assert.deepEqual(shared.map((d) => d.name).sort(), ["get_feed_spec", "lookup_test"]);
+  assert.deepEqual(shared.map((d) => d.name).sort(), ["check_results", "get_feed_spec", "lookup_test"]);
   for (const d of shared) {
     assert.equal(d.effect, "read");
     assert.deepEqual(d.callerOrigins, ["*"]);
   }
-  assert.deepEqual(manifest.actions.agentTools.sort(), ["get_feed_spec", "lookup_test"]);
+  assert.deepEqual(manifest.actions.agentTools.sort(), ["check_results", "get_feed_spec", "lookup_test"]);
+});
+
+test("check_results finds each planted fault of the faulty sample, and passes a conforming line", () => {
+  const r = checkResults([
+    { code: "2345-7", codingSystem: "LN", unit: "mmol/L", range: "3.9-5.5" },
+    { code: "2823-3", codingSystem: "LN", unit: "mmol/L", range: "3.5-5.1" },
+    { code: "HBA1C", codingSystem: "L", unit: "%", range: "4.0-5.6" },
+  ], "");
+  assert.equal(r.conforms, false);
+  const where = r.findings.map((f) => `${f.line} ${f.field}`);
+  assert.deepEqual(where, ["OBX #1 OBX-6", "OBX #1 OBX-7", "OBX #3 OBX-3", "OBX #3 OBX-3", "OBR OBR-25"]);
+  const ok = checkResults([{ code: "2823-3", codingSystem: "LN", unit: "mmol/L", range: "3.5-5.1" }], "F");
+  assert.equal(ok.conforms, true);
 });

@@ -70,3 +70,37 @@ export function lookupTest(query) {
   }
   return { ok: true, tests: tests.map((t) => ({ ...t })) };
 }
+
+/**
+ * Check result lines against the catalog: coding system, code, unit and range. Takes
+ * only codes and units, never values or patient data.
+ *
+ * :param observations: [{code, codingSystem, unit, range}] from a message's OBX segments.
+ * :param resultStatus: The message's OBR-25, or "" when empty.
+ * :return: {ok: true, conforms, findings: [{line, field, problem, expected}]}.
+ */
+export function checkResults(observations = [], resultStatus = undefined) {
+  const findings = [];
+  observations.forEach((o, i) => {
+    const line = `OBX #${i + 1}`;
+    const system = String(o.codingSystem || "").toUpperCase();
+    const test = SPEC.tests.find((t) => t.loinc === String(o.code || "").trim());
+    if (system !== "LN") {
+      findings.push({ line, field: "OBX-3", problem: `coding system "${o.codingSystem || "(empty)"}" is not LN; Brightwater sends LOINC codes only`, expected: "a LOINC code from the catalog, coding system LN" });
+    }
+    if (!test) {
+      findings.push({ line, field: "OBX-3", problem: `code "${o.code || "(empty)"}" is not in Brightwater's catalog`, expected: SPEC.tests.map((t) => t.loinc).join(", ") });
+      return;
+    }
+    if (o.unit !== undefined && test.unit && String(o.unit).trim() !== test.unit) {
+      findings.push({ line, field: "OBX-6", problem: `unit "${o.unit}" for ${test.loinc} differs from the catalog`, expected: test.unit });
+    }
+    if (o.range !== undefined && test.range && String(o.range).trim() !== test.range) {
+      findings.push({ line, field: "OBX-7", problem: `range "${o.range}" for ${test.loinc} differs from the catalog`, expected: `${test.range} ${test.unit}` });
+    }
+  });
+  if (resultStatus !== undefined && !["F", "C", "P"].includes(String(resultStatus).trim().toUpperCase())) {
+    findings.push({ line: "OBR", field: "OBR-25", problem: `result status "${resultStatus || "(empty)"}" is not F, C or P; Brightwater always sends it`, expected: "F, C or P" });
+  }
+  return { ok: true, conforms: findings.length === 0, checked: observations.length, findings, spec: `Brightwater results interface ${SPEC.specVersion}` };
+}

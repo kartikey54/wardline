@@ -57,7 +57,8 @@ function headers(network, peer) {
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data:",
-    `connect-src 'self' ${peer} ${ROUTERS.join(" ")}`,
+    // Loopback routers (a local Ollama or LiteLLM) stay reachable for visitors who bring one.
+    `connect-src 'self' ${peer} ${ROUTERS.join(" ")} http://127.0.0.1:* http://localhost:*`,
     `frame-src 'self' ${peer} https://openrouter.ai https://otari.ai`,
     "worker-src 'self' blob:",
     "object-src 'none'",

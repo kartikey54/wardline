@@ -212,3 +212,11 @@ test("the bridge shares only the patient-free reference look-up, with every site
   assert.equal(shared[0].effect, "read");
   assert.equal(shared[0].execute({ query: "PID-8" }).name, "Administrative Sex");
 });
+
+test("the assistant cannot load a sample over a message the visitor pasted", () => {
+  App.page.setMessage("MSH|^~\\&|A|B|C|D|20261209||ADT^A08|X9|P|2.5.1\rPID|1||555^^^R^MR||Pasted^Person");
+  const r = App.page.loadSample("adt-a01", { fromAssistant: true });
+  assert.equal(r.ok, false);
+  assert.equal(App.page.desk.source, "pasted");
+  assert.equal(App.page.loadSample("adt-a01").ok, true, "the page's own button still loads it");
+});

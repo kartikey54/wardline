@@ -78,7 +78,9 @@ export class Desk {
   reset(text, source) {
     this.text = String(text || "");
     this.source = source;
-    this.vault = new Vault();
+    // One vault for the whole page session: a token keeps meaning the same value even
+    // after the workspace changes, so older chat turns never point at someone else.
+    this.vault = this.vault || new Vault();
     this.analysisCache = null;
     this.fhir = null;
     this.ack = null;
@@ -151,6 +153,39 @@ export class Desk {
   }
 
   /**
+   * The tokens of the current workspace (and its converted bundle).
+   *
+   * :return: A Set of tokens.
+   */
+  currentTokens() {
+    const a = this.analysis();
+    const spans = [...a.shielded.spans, ...(a.mappedShield ? a.mappedShield.spans : [])];
+    return new Set(spans.map((s) => s.token));
+  }
+
+  /**
+   * Every fault the desk's own checks found, deterministic, for the model to report.
+   *
+   * :return: A list of {field, problem, errorCode}.
+   */
+  faults() {
+    const a = this.analysis();
+    if (a.kind !== "hl7v2") {
+      return [];
+    }
+    const out = a.issues.filter((i) => i.level === "error" || i.level === "warn").map((i) => ({ field: String(i.where || "message").replace(/^[A-Z0-9]{3} (?=[A-Z0-9]{3}-)/, ""), problem: i.text }));
+    for (const x of a.ackFindings) {
+      const hit = out.find((o) => o.field === x.at);
+      if (hit) {
+        hit.errorCode = x.code;
+      } else {
+        out.push({ field: x.at, problem: x.why, errorCode: x.code });
+      }
+    }
+    return out;
+  }
+
+  /**
    * Make any value safe for a model.
    *
    * :param value: A JSON value built from workspace data.
@@ -172,7 +207,7 @@ export class Desk {
       workspace: { kind: a.kind, source: this.source, characters: this.text.length },
       samples: SAMPLES.map((s) => ({ id: s.id, label: s.label })),
       shield: {
-        identifiersHidden: this.vault.size,
+        identifiersHidden: this.currentTokens().size,
         note: "Identifiers in the workspace appear to you only as tokens such as [NAME-1]. The visitor sees the real values on the page.",
       },
       outputs: {
@@ -192,6 +227,7 @@ export class Desk {
         warnings: a.issues.filter((i) => i.level === "warn").length,
         acknowledgmentChecks: a.ackFindings.length,
         ackMode: H.val(a.msg, "MSH", 15) || H.val(a.msg, "MSH", 16) ? "enhanced" : "original",
+        faultsFoundByTheDesk: this.faults(),
       };
       if (a.msg.segments.some((s) => s.id === "OBX")) {
         out.message.orders = this.orders(a);
@@ -217,7 +253,7 @@ export class Desk {
     }
     if (a.kind !== "hl7v2") {
       const body = a.kind === "fhir" ? JSON.parse(a.shielded.text) : a.shielded.text;
-      return this.forModel({ ok: true, kind: a.kind, shieldedContent: body, identifiers: this.vault.describe() });
+      return this.forModel({ ok: true, kind: a.kind, shieldedContent: body, identifiers: this.vault.describe(this.currentTokens()) });
     }
     const want = segment ? String(segment).toUpperCase() : null;
     const segs = a.shieldedMsg.segments.filter((s) => !want || s.id === want);
@@ -258,7 +294,7 @@ export class Desk {
       segments,
       problems: a.issues.map((i) => ({ level: i.level, where: i.where, text: i.text, fix: i.fix })),
       acknowledgmentChecks: a.ackFindings.map((x) => ({ errorCode: x.code, meaning: x.text, at: x.at, why: x.why })),
-      identifiers: this.vault.describe(),
+      identifiers: this.vault.describe(this.currentTokens()),
     });
   }
 
@@ -324,7 +360,7 @@ export class Desk {
       found: a.shielded.spans.length,
       byKind,
       where: a.shielded.spans.slice(0, 80),
-      identifiers: this.vault.describe(),
+      identifiers: this.vault.describe(this.currentTokens()),
       categories: Object.values(CATEGORIES).map((c) => `${c.id}: ${c.label.split(" (")[0]}`),
       note: "Rule-based screening against the 18 HIPAA Safe Harbor categories. A screening aid only; it does not prove data is de-identified.",
     });

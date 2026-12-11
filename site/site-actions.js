@@ -45,14 +45,14 @@ class SiteActions {
     return [
       {
         name: "get_desk_state",
-        description: "Read the desk: today's date, the workspace kind and message summary (type, version, control ID, segments, problem counts), how many identifiers are hidden, the outputs present, the version, and the synthetic samples. Call it first in each turn about the workspace; the visitor can also change the page.",
+        description: "Read the desk: today's date, the workspace kind and message summary (type, version, control ID, segments, the faults the desk's checks found, orders and observations), how many identifiers are hidden, the outputs present, the version, and the synthetic samples. Call it first in each turn about the workspace; the visitor can also change the page.",
         effect: "read",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
         execute: logged("get_desk_state", () => App.page.getState()),
       },
       {
         name: "load_sample",
-        description: "Replace the workspace with a synthetic sample. Call it only when the visitor asks for a sample or for a demo. Clears the FHIR and ACK outputs. Returns the new state.",
+        description: "Replace the workspace with a synthetic sample. Call it only when the visitor asks for a sample or for a demo. Clears the FHIR and ACK outputs. Refuses when the visitor pasted their own message. Returns the new state.",
         effect: "write",
         inputSchema: {
           type: "object",
@@ -62,7 +62,7 @@ class SiteActions {
             id: { type: "string", enum: SAMPLE_IDS, description: "Sample id from website_get_desk_state." },
           },
         },
-        execute: logged("load_sample", (a) => App.page.loadSample(a.id)),
+        execute: logged("load_sample", (a) => App.page.loadSample(a.id, { fromAssistant: true })),
       },
       {
         name: "inspect_message",
