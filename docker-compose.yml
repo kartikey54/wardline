@@ -1,0 +1,18 @@
+# Runs both sites on their two local origins:
+#   Wardline     http://127.0.0.1:8080/
+#   Brightwater  http://localhost:8081/
+# Open Wardline as 127.0.0.1 and Brightwater as localhost: two host names keep each
+# site's saved AI settings apart, as two real origins would.
+services:
+  sites:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./:/app:ro
+    command: >
+      sh -c "node tools/agentify-website/scripts/serve_site.mjs site --host 0.0.0.0 --port 8080 --open-as 127.0.0.1 &
+             node tools/agentify-website/scripts/serve_site.mjs partner --host 0.0.0.0 --port 8081 --open-as localhost &
+             wait"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"

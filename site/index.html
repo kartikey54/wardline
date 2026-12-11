@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wardline: the interface desk where the model never sees the patient</title>
+  <meta name="description" content="An open agentic website for HL7 v2 and FHIR integration work. Agents inspect, convert and acknowledge messages in your browser while every patient identifier stays on the page.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="alternate" type="application/json" href="agent-manifest.json" title="Agent network manifest">
+  <script type="module" src="app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="wordmark" href="./">Wardline</a>
+      <p class="bar-line">The interface desk where the model never sees the patient.</p>
+      <nav class="bar-nav" aria-label="Site">
+        <a href="#how">How it works</a>
+        <a href="agent-manifest.json">Agent manifest</a>
+        <a href="wardline.network.json">Network</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="desk">
+    <div class="work">
+      <section class="panel" id="workspace" aria-labelledby="workspace-heading">
+        <div class="panel-head">
+          <h1 id="workspace-heading">Workspace</h1>
+          <form class="inline-form" id="sample-form">
+            <label for="sample-select">Synthetic sample</label>
+            <select id="sample-select" name="sample"></select>
+            <button type="submit" class="btn" id="load-sample">Load</button>
+            <button type="button" class="btn btn-quiet" id="clear-message">Clear</button>
+          </form>
+        </div>
+        <label class="visually-hidden" for="message">HL7 v2 message, FHIR JSON or free text</label>
+        <textarea id="message" class="code-input" spellcheck="false" autocomplete="off" placeholder="Paste an HL7 v2 message, FHIR JSON or a note. Use synthetic data."></textarea>
+        <p class="status-line" id="workspace-status" role="status">The workspace is empty.</p>
+      </section>
+
+      <section class="panel" id="views" aria-labelledby="views-heading">
+        <div class="panel-head">
+          <h2 id="views-heading">One message, two views</h2>
+          <p class="panel-note" id="shield-count">No identifiers yet.</p>
+        </div>
+        <div class="split">
+          <div class="split-cell">
+            <h3 class="split-title"><span class="who who-person">You see</span></h3>
+            <pre class="code-view" id="view-raw" tabindex="0" aria-label="The message as you see it, identifiers highlighted"></pre>
+          </div>
+          <div class="split-cell">
+            <h3 class="split-title"><span class="who who-model">The model sees</span></h3>
+            <pre class="code-view" id="view-model" tabindex="0" aria-label="The message as the model sees it, identifiers replaced by tokens"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="outputs" aria-labelledby="outputs-heading">
+        <div class="panel-head">
+          <h2 id="outputs-heading">Desk</h2>
+          <div class="tabs" role="tablist" aria-label="Desk outputs">
+            <button type="button" role="tab" id="tab-problems" aria-controls="out-problems" aria-selected="true">Problems</button>
+            <button type="button" role="tab" id="tab-fhir" aria-controls="out-fhir" aria-selected="false" tabindex="-1">FHIR</button>
+            <button type="button" role="tab" id="tab-ack" aria-controls="out-ack" aria-selected="false" tabindex="-1">ACK</button>
+            <button type="button" role="tab" id="tab-log" aria-controls="out-log" aria-selected="false" tabindex="-1">Model log</button>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="out-problems" aria-labelledby="tab-problems">
+          <ul class="issue-list" id="problem-list"></ul>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="out-fhir" aria-labelledby="tab-fhir" hidden>
+          <div class="toolbar">
+            <button type="button" class="btn" id="convert-fhir">Convert to FHIR R4</button>
+            <p class="panel-note" id="fhir-summary">No FHIR output yet.</p>
+          </div>
+          <pre class="code-view code-tall" id="fhir-output" tabindex="0" aria-label="FHIR Bundle"></pre>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="out-ack" aria-labelledby="tab-ack" hidden>
+          <form class="toolbar" id="ack-form">
+            <label for="ack-code">Code</label>
+            <select id="ack-code" name="code">
+              <option value="auto">From the checks</option>
+              <option value="AA">AA accept</option>
+              <option value="AE">AE error</option>
+              <option value="AR">AR reject</option>
+            </select>
+            <button type="submit" class="btn" id="build-ack">Build acknowledgment</button>
+          </form>
+          <pre class="code-view" id="ack-output" tabindex="0" aria-label="Acknowledgment"></pre>
+          <ul class="issue-list" id="ack-notes"></ul>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="out-log" aria-labelledby="tab-log" hidden>
+          <p class="panel-note">Everything this page handed to the model, as the model received it.</p>
+          <ol class="log-list" id="model-log"></ol>
+        </div>
+
+        <form class="save-row" id="save-form">
+          <label for="save-what">Save a de-identified copy of</label>
+          <select id="save-what" name="what">
+            <option value="workspace">the workspace message</option>
+            <option value="fhir">the FHIR output</option>
+          </select>
+          <button type="submit" class="btn" id="save-copy">Save copy</button>
+          <p class="field-error" id="save-error" role="alert"></p>
+        </form>
+      </section>
+    </div>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the desk</h2>
+      <p class="assistant-intro">It reads the workspace through tokens, explains faults, converts, drafts acknowledgments and asks the lab’s own agent about its spec.</p>
+      <p class="assistant-note">Your chat messages go to the AI provider you pick below, after this page removes identifiers it recognises. Workspace data reaches it only as tokens. You confirm anything that saves a file.</p>
+      <p id="assistant-status" role="status">Connecting the assistant. If this message stays, the assistant could not load. You can still use the desk directly.</p>
+      <p class="guard-line" id="chat-guard" role="status" hidden></p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="how" id="how" aria-labelledby="how-heading">
+    <h2 id="how-heading">How the shield works</h2>
+    <ol class="how-list">
+      <li><h3>Field policy first</h3><p>Every identifying HL7 field is tokenised whatever it holds, even a malformed date a pattern would miss.</p></li>
+      <li><h3>Same value, same token</h3><p>The model can reason that PID-5 and the name in a note are one person without seeing either.</p></li>
+      <li><h3>Put back only here</h3><p>Tokens in the assistant’s answers turn back into values in this page. The token map never leaves it.</p></li>
+    </ol>
+  </section>
+
+  <footer class="foot">
+    <p>Synthetic data only. The shield is a screening aid for the 18 HIPAA Safe Harbor identifiers, not a de-identification guarantee.</p>
+    <p>MIT licensed. Agent runtime from the open agentic web reference (Apache 2.0). <a href="https://github.com/cognizant-ai-labs/agentic-web">Specification</a></p>
+  </footer>
+</body>
+</html>

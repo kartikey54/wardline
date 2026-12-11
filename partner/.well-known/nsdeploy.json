@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "brightwater_lab",
+      "front_man": "brightwater_interface_desk",
+      "aliases": [
+        "brightwater_lab",
+        "brightwater_interface_desk"
+      ],
+      "url": "brightwater_lab"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

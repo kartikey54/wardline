@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brightwater Reference Lab: results interface spec</title>
+  <meta name="description" content="Brightwater Reference Lab's published HL7 v2.5.1 ORU^R01 results interface: test catalog, required fields and acknowledgment rules, with an agent that answers from them.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="page.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="wordmark" href="./">Brightwater Reference Lab</a>
+      <p class="bar-line">A fictional lab, for the Wardline demo.</p>
+    </div>
+  </header>
+  <main class="page">
+    <div class="doc">
+      <h1>Results interface, ORU^R01</h1>
+      <p class="lead">HL7 v2.5.1, spec version 4.2, effective 2026-11-01. Sending application BWLIS, facility BRIGHTWATER_LAB.</p>
+
+      <section class="block" aria-labelledby="tests-heading">
+        <h2 id="tests-heading">Test catalog</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">LOINC</th><th scope="col">Test</th><th scope="col">Unit (UCUM)</th><th scope="col">Range</th></tr></thead>
+            <tbody id="tests-body"></tbody>
+          </table>
+        </div>
+        <form class="finder" id="finder">
+          <label for="finder-query">Find a test</label>
+          <input id="finder-query" name="q" placeholder="2345-7 or glucose" autocomplete="off">
+          <button type="submit">Find</button>
+        </form>
+        <pre class="finder-result" id="finder-result" role="status"></pre>
+      </section>
+
+      <section class="block" aria-labelledby="required-heading">
+        <h2 id="required-heading">Fields we always send</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Field</th><th scope="col">Rule</th></tr></thead>
+            <tbody id="required-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="ack-heading">
+        <h2 id="ack-heading">Acknowledgments</h2>
+        <dl class="facts" id="ack-list"></dl>
+      </section>
+
+      <section class="block" aria-labelledby="never-heading">
+        <h2 id="never-heading">Never sent</h2>
+        <ul id="never-list"></ul>
+      </section>
+    </div>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Brightwater</h2>
+      <p class="assistant-intro">It answers from this spec. Other agent sites, such as Wardline, can ask it too.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose below.</p>
+      <p id="assistant-status" role="status">Connecting the assistant. If this message stays, the assistant could not load. You can still read the spec.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <p>Brightwater Reference Lab is fictional. Contact on the spec: interfaces@brightwater.example.</p>
+  </footer>
+</body>
+</html>

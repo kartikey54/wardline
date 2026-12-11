@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "wardline"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}
