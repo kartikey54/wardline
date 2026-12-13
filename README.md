@@ -20,7 +20,12 @@ Needs Node.js 22 or newer. No install step and no dependencies.
 sh scripts/dev.sh        # or: npm run dev, or: docker compose up
 ```
 
-Then open:
+Live demo (free, no sign-in; the workspace, problem finder, FHIR converter and ACK builder work without any model):
+
+- Wardline: <https://wardline-ezj.pages.dev/>
+- Brightwater Reference Lab (fictional partner site): <https://brightwater-ref-lab.pages.dev/>
+
+Or run it locally, then open:
 
 - Wardline: <http://127.0.0.1:8080/>
 - Brightwater Reference Lab, the partner site: <http://localhost:8081/>
